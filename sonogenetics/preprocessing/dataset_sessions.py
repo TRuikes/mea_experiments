@@ -41,13 +41,13 @@ dataset_sessions = {
     # '2026-09-15 mouse c57 752 Mekano6 C': dict(skip_triggers=[3, 4]), # chirp done, Problem with rec 3 and 4?
 
     # # Control (no virus)
-    '2026-07-01 mouse c57 653 NoVirus C': dict(skip_triggers=[]), # T2
-    '2026-07-21 rat LE 9999 NoVirus A': dict(skip_triggers=[]),
-    '2026-07-21 rat LE 9382 NoVirus B': dict(skip_triggers=[]),
-    '2026-07-21 mouse c57 647 NoVirus C': dict(skip_triggers=[]),
-    # '2026-08-18 rat LE 3243 NoVirus B' : dict(skip_triggers=[]),
+    #"'2026-07-01 mouse c57 653 NoVirus C': dict(skip_triggers=[]), #
+    #'2026-07-21 rat LE 9999 NoVirus A': dict(skip_triggers=[]),
+    # c # done
+    # '2026-07-21 mouse c57 647 NoVirus C': dict(skip_triggers=[]), # done
+    # '2026-08-18 rat LE 3243 NoVirus B' : dict(skip_triggers=[]), # done
     # '2026-08-18 rat LE 3243 NoVirus C' : dict(skip_triggers=[]),  # skip, has only CNPQX?
-    # '2026-09-09 mouse c57 758 NoVirus B': dict(skip_triggers=[], laser_trigger_channel=255, dmd_trigger_channel=128),
+    # '2026-09-09 mouse c57 758 NoVirus B': dict(skip_triggers=[], laser_trigger_channel=255, dmd_trigger_channel=128), # done
 
     # Sessions without usefull data
     # '2026-05-06 mouse c57 611 MscL C': dict(skip_triggers=[6]),  #
@@ -65,4 +65,8 @@ dataset_sessions = {
     # '2026-04-16 mouse c57 614 Mekano6 B': dict(skip_triggers=[1]),  # bad
     # '2026-04-16 mouse c57 614 Mekano6 C': dict(skip_triggers=[1]),  # bad
     # '2026-08-26 mouse c57 755 eMSCL A' : dict(skip_triggers=[1, 2]),
+
+    # Mathilde tests
+    '2026-10-22 rat LE 2430 NoVirus A': dict(skip_triggers=[1,2,3,5]),
+
 }
