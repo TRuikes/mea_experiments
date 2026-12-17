@@ -20,5 +20,9 @@ dataset_sessions = {
     #                                 local_dir=None, skip_triggers=[])
     # '2026-05-12 rat LE 1355 A': dict(skip_triggers=[]),
     # '2026-05-12 rat LE 1355 A kilosort': dict(skip_triggers=[]),
-    '2026-07-16 rat LE 9999 A': dict(skip_triggers=[])
+    #'2026-07-16 rat LE 9999 A': dict(skip_triggers=[]),
+    #'2026-12-04 rat LE 0874 NoVirus B': dict(skip_triggers=[5,6]),
+    #'2026-12-04 rat LE 0874 NoVirus C': dict(skip_triggers=[9,10]),
+    '2026-12-04 rat LE 0874 NoVirus A': dict(skip_triggers=[1,2])
+
 }

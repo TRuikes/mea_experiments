@@ -31,7 +31,7 @@ def main():
 
 
         generate_raster_plots_session(data_io=data_io, sig_only=True)
-        # generate_heatmaps_session(data_io=data_io, sig_only=True)
+        #generate_heatmaps_session(data_io=data_io, sig_only=True)
         # firing_rate_per_protocol_master(data_io=data_io)  # doesn't work for BU
 
         # firing_rate_per_param(data_io, data_io.cluster_ids[5], 99, 99)

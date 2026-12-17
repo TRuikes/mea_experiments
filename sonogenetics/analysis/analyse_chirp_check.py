@@ -7,11 +7,14 @@ import math
 import matplotlib.pyplot as plt
 from sonogenetics.analysis.lib.analysis_params import figure_dir_analysis
 from pathlib import Path
-# from sonogenetics.analysis.lib.sta_analysis import get_checkerboard_sta, plot_full_sta_single_cell, plot_sta_all_cells_with_rf
+from sonogenetics.analysis.lib.sta_analysis import get_checkerboard_sta, plot_full_sta_single_cell, plot_sta_all_cells_with_rf
 import utils
 from sonogenetics.analysis.lib.chirp_analysis import get_chirp_responses, plot_chirp_responses
 
-dmd_stimfile_dir = Path(r'E:\sono\dmd_stimfiles')
+# dmd_stimfile_dir = Path(r'E:\sono\dmd_stimfiles')
+dmd_stimfile_dir = Path(r'C:\thijs\sono_data\dmd_stimfiles')
+assert dmd_stimfile_dir.exists(), f'make sure dmd_stimfile dir is correct'
+
 CHECKERBOARD_FILE = dmd_stimfile_dir / 'checkerboard.npy'
 BINSOURCE_FILE = dmd_stimfile_dir / 'binarysource1000Mbits'
 
@@ -48,41 +51,40 @@ def main():
         data_io.load_session(sid, load_pickle=False)
         data_io.dump_as_pickle()
 
-        # checkerboard_recordings = [r for r in data_io.recording_ids if 'checkerboard' in r]
-        # for rec in checkerboard_recordings:
-        #     if rec in [
-        #         'rec_10_A_20260702_pa_intensity_checkerboard_KCl'
-        #     ]:
-        #         continue
-        #     anlayse_checkerboard_responses(data_io, rec)
-        #
-        #     checkerboard = checkerboard_from_binary(
-        #         data_io=data_io,
-        #         rec_id=rec,
-        #         binary_source_path=BINSOURCE_FILE
-        #     )
-        #
-        #     sta_savename = dataset_dir / 'sta' / f'{data_io.session_id}-{rec}.pkl'
-        #     if not sta_savename.parent.exists():
-        #         sta_savename.parent.mkdir(parents=True)
-        #
-        #     if sta_savename.exists():
-        #         res = utils.load_obj(sta_savename)['res']
-        #
-        #     else:
-        #         res = get_checkerboard_sta(
-        #             data_io=data_io,
-        #             rec_id=rec,
-        #             checkerboard=checkerboard,
-        #             checkerboard_params=checkerboard_params,
-        #             non_repeated_sequence_portion=non_repeated_sequence_portion,
-        #             chirp_temporal_dim=chirp_temporal_dim,
-        #         )
-        #         utils.save_obj({'res': res}, sta_savename)
-        #
-        #
-        #
-        #     plot_sta_all_cells_with_rf(res)
+        checkerboard_recordings = [r for r in data_io.recording_ids if 'checkerboard' in r]
+        for rec in checkerboard_recordings:
+            if rec in [
+                'rec_10_A_20260702_pa_intensity_checkerboard_KCl'
+            ]:
+                continue
+            anlayse_checkerboard_responses(data_io, rec)
+
+            checkerboard = checkerboard_from_binary(
+                data_io=data_io,
+                rec_id=rec,
+                binary_source_path=BINSOURCE_FILE
+            )
+
+            sta_savename = dataset_dir / 'sta' / f'{data_io.session_id}-{rec}.pkl'
+            if not sta_savename.parent.exists():
+                sta_savename.parent.mkdir(parents=True)
+
+            if sta_savename.exists():
+                res = utils.load_obj(sta_savename)['res']
+
+            else:
+                res = get_checkerboard_sta(
+                    data_io=data_io,
+                    rec_id=rec,
+                    checkerboard=checkerboard,
+                    checkerboard_params=checkerboard_params,
+                    non_repeated_sequence_portion=non_repeated_sequence_portion,
+                    chirp_temporal_dim=chirp_temporal_dim,
+                )
+                utils.save_obj({'res': res}, sta_savename)
+
+
+            plot_sta_all_cells_with_rf(res)
 
             # Plot individual stas for each cluster
             # tasks = []

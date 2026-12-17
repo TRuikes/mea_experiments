@@ -22,7 +22,7 @@ def write_figure(json_file_path):
     png_file = Path(json_file_path).with_suffix(".png")
     fig.write_image(
         png_file,
-        engine='kaleido',
+        # engine='kaleido',
         scale=4,
         format='png',
     )

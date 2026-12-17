@@ -67,6 +67,6 @@ dataset_sessions = {
     # '2026-08-26 mouse c57 755 eMSCL A' : dict(skip_triggers=[1, 2]),
 
     # Mathilde tests
-    '2026-10-22 rat LE 2430 NoVirus A': dict(skip_triggers=[1,2,3,5]),
+    '2026-10-22 rat LE 2430 NoVirus A': dict(skip_triggers=[]),
 
 }

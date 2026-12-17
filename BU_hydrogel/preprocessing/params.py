@@ -1,4 +1,4 @@
-dataset_dir = r'C:\Mathilde\Hydrogel Project'
+dataset_dir = r'C:\Mathilde\Hydrogel_Project'
 
 data_trigger_channels = dict(
     dmd=127,
