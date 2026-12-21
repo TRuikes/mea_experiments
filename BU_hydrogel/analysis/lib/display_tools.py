@@ -768,7 +768,7 @@ def firing_rate_per_protocol_slave(data_io: DataIO,
 
 
 
-def firing_rate_per_protocol_master(data_io: DataIO, sig_only=True):
+def firing_rate_per_param_master(data_io: DataIO, sig_only=True):
     cluster_ids = data_io.cluster_df.index.values
     print(f'saving data in: {figure_dir_analysis / "firing_rates"}')
 
@@ -779,38 +779,30 @@ def firing_rate_per_protocol_master(data_io: DataIO, sig_only=True):
     data_io.lock_modification()
     tasks: List[Dict[str, Any]] = []
 
-    for (rec_id, protocol, ec), df in data_io.train_df.groupby(['rec_id', 'protocol_name', 'electrode']):
-        for cluster_id in cluster_ids:
-            if cluster_id not in pref_ec[rec_id][protocol].index.values:
-                continue
+    protocol_names = data_io.train_df.protocol_name.unique()
+    pname = [p for p in protocol_names if 'bu_stim_high' in p][0]
 
-            if ec == pref_ec[rec_id][protocol].loc[cluster_id, 'ec']:
-                subgroup = 'significant'
-            else:
-                subgroup = 'not_selected'
-                if sig_only:
-                    continue
+    for cluster_id in cluster_ids:
 
-            plotname = f'{cluster_id}_{ec}_{protocol}'
-            savename = (figure_dir_analysis / data_io.session_id / 'firing_rates' /
-                        rec_id / protocol / subgroup / plotname)
+        plotname = f'{cluster_id}'
+        savename = (figure_dir_analysis / data_io.session_id / 'firing_rates' /
+                    plotname)
 
-            tasks.append({
-                "data_io": data_io,
-                "cluster_id": cluster_id,
-                "electrode": ec,
-                "protocol": protocol,
-                "savename": savename,
-            })
+        tasks.append({
+            "data_io": data_io,
+            "cluster_id": cluster_id,
+            "savename": savename,
+        })
 
     figure_files = run_job(
-        job_fn=firing_rate_per_protocol_slave,
+        job_fn=firing_rate_per_param,
         tasks=tasks,
         num_threads=10,
         debug=DEBUG,
     )
 
     batch_size = 50
+    print(figure_files)
     for i in range(0, len(figure_files), batch_size):
         batch = figure_files[i:i+batch_size]
         with Pool(processes=8) as pool:
@@ -822,7 +814,6 @@ def firing_rate_per_protocol_master(data_io: DataIO, sig_only=True):
 
 def firing_rate_per_param(data_io: DataIO,
                                cluster_id: str,
-                               electrode: str,
                                savename: Path):
     # -----------------------------
     # Parameters
@@ -834,14 +825,12 @@ def firing_rate_per_param(data_io: DataIO,
     clrs = ProjectColors()
 
     fig_x_domains ={
-            1: [[0.02, 0.27], [0.32, 0.57], [0.62, 0.87]],
-            2: [[0.02, 0.27], [0.32, 0.57], [0.62, 0.87]],
-            3: [[0.02, 0.27], [0.32, 0.57], [0.62, 0.87]],
+            1: [[0.02, 0.87]],
+            2: [[0.02, 0.87]],
         }
     fig_y_domains = {
-            1: [[0.7, 0.9], [0.7, 0.9], [0.7, 0.9]],
-            2: [ [0.4, 0.6], [0.4, 0.6], [0.4, 0.6]],
-            3: [[0.1, 0.3], [0.1, 0.3], [0.1, 0.3]],
+            1: [[0.6, 0.95]],
+            2: [ [0.1, 0.45]],
     }
     fig = make_figure(
         width=1,
@@ -851,41 +840,46 @@ def firing_rate_per_param(data_io: DataIO,
         xticks=[], yticks=[],
     )
 
-    # Row 1: PRR 6kHZ, 3 columns for powers, bd in plot
-    # Row 2: bd = 20ms, 2 columns for prrs, power in plot
-    # Row 3: bd = 20ms, 3 columns for pwrs, prr in plot
+    # Row 1: bd = 10 ms, power in plot
+    # Row 2: bd = 30ms, power in plot
 
     # Plot row 1
     # Configuration for each row
+
+    # Each row will have data for a fixed burst duration
+    row_grouper = 'laser_burst_duration'
+    n_rows = len(data_io.train_df[row_grouper].unique())
+    assert n_rows == 2, 'if there are more burst durations edit the config'
+    row_vals = data_io.train_df[row_grouper].unique()
+
     row_configs = [
         {
             "fixed_param": 'laser_pulse_repetition_rate',
-            "groupby": ['train_id', 'dac_voltage', 'laser_burst_duration'],
             "plotrow": 1,
-            "col_field": "dac_voltage",
-            "clr_field": "laser_burst_duration",
+            "rowval": row_vals[0],
+            "clr_field": "laser_power",
         },
         {
             "fixed_param": 'laser_burst_duration',
-            "groupby": ['train_id', 'dac_voltage', 'laser_pulse_repetition_rate'],
             "plotrow": 2,
-            "col_field": "laser_pulse_repetition_rate",
-            "clr_field": "dac_voltage",
-        },
-        {
-            "fixed_param": 'laser_burst_duration',
-            "groupby": ['train_id', 'dac_voltage', 'laser_pulse_repetition_rate'],
-            "plotrow": 3,
-            "col_field": "dac_voltage",
-            "clr_field": "laser_pulse_repetition_rate",
+            "rowval": row_vals[1],
+            "clr_field": "laser_power",
         },
     ]
 
     subplot_titles = {}
     r_min, r_max = {}, {}
 
-    if 'dac_voltage' not in data_io.train_df.columns:
-        data_io.train_df['dac_voltage'] = data_io.train_df['laser_power']
+    loadname = dataset_dir / f'{data_io.session_id}_cells.csv'
+    cells_df = pd.read_csv(loadname, header=[0, 1], index_col=0)
+    pref_ec = detect_preferred_electrode(data_io, cells_df)
+
+    # Select stimsite based on the pref ec in the strongest stimulation
+    protocol_names = data_io.train_df.protocol_name.unique()
+    pname = [p for p in protocol_names if 'bu_stim_high' in p][0]
+    electrode = pref_ec[pname][pname].loc[cluster_id, 'ec']
+    if pd.isna(electrode):
+        return
 
     for cfg in row_configs:
 
@@ -897,83 +891,74 @@ def firing_rate_per_param(data_io: DataIO,
 
         tdf = data_io.train_df.query(
             f'electrode == {electrode} and '
+            # f'protocol_name == "{pname}" and '
+            f'{row_grouper} == {cfg["rowval"]} and '
             f'{fixed_name} == {fixed_val}')
 
-        # Find the parameter to spread over the columns and its values
-        col_name = cfg['col_field']
-        col_values = tdf[col_name].unique()
-
-        # If there are more than 3 values, select the highest 3 values to plot
-        if len(col_values) > 3:
-            col_values = np.sort(col_values[-3:])
-
-        for col_i, col_value in enumerate(col_values):
-            cdf = tdf.query(f'{col_name} == {col_value}')
-
-            # Find the parameter and values to spread voer the colors in this subplot
-            clr_name = cfg['clr_field']
-            clr_values = cdf[clr_name].unique()
-
-            pos = dict(row=plotrow, col=col_i + 1)
-
-            skey = (plotrow, col_i + 1)
-            if skey not in subplot_titles.keys():
-                if col_i == 0:
-                    txt = f'{params_abbreviation[fixed_name]}: {fixed_val:.0f} | '
-                else:
-                    txt = ''
-                txt += f'{params_abbreviation[col_name]}: {col_value:.0f}'
-
-                subplot_titles[skey] = txt
-
-            for clr_value in clr_values:
-                plot_df = cdf.query(f'{clr_name} == {clr_value}')
-                assert plot_df.shape[0] == 1
 
 
-                train_id = plot_df.iloc[0].train_id
+        # Find the parameter and values to spread voer the colors in this subplot
+        clr_name = cfg['clr_field']
+        clr_values = tdf[clr_name].unique()
 
+        pos = dict(row=plotrow, col=1)
 
-                if train_id not in cluster_data.keys():
-                    continue
+        skey = (plotrow, 1)
+        if skey not in subplot_titles.keys():
+            txt = f'{params_abbreviation[fixed_name]}: {fixed_val:.0f} | '
+            txt += f'{params_abbreviation[row_grouper]}: {cfg["rowval"]:.0f}'
 
-                bins = cluster_data[train_id].get('bins')
-                firing_rate = cluster_data[train_id].get('firing_rate')
-                # firing_rate_ci_low = cluster_data[tid].get('firing_rate_ci_low')
-                # firing_rate_ci_high = cluster_data[tid].get('firing_rate_ci_high')
+            subplot_titles[skey] = txt
 
-                plot_id = (plotrow, col_i + 1)
-                if plot_id not in r_min.keys():
+        for clr_value in clr_values:
+            plot_df = tdf.query(f'{clr_name} == {clr_value}')
+            # if len(plot_df) == 2:
+            #     plot_df = plot_df.iloc[1]
+
+            # assert plot_df.shape[0] == 1
+
+            train_id = plot_df.index.values[-1]
+
+            if train_id not in cluster_data.keys():
+                continue
+
+            bins = cluster_data[train_id].get('bins')
+            firing_rate = cluster_data[train_id].get('firing_rate')
+            # firing_rate_ci_low = cluster_data[tid].get('firing_rate_ci_low')
+            # firing_rate_ci_high = cluster_data[tid].get('firing_rate_ci_high')
+
+            plot_id = (plotrow, 1)
+            if plot_id not in r_min.keys():
+                r_min[plot_id] = np.min(firing_rate)
+            else:
+                if np.min(firing_rate) < r_min[plot_id]:
                     r_min[plot_id] = np.min(firing_rate)
-                else:
-                    if np.min(firing_rate) < r_min[plot_id]:
-                        r_min[plot_id] = np.min(firing_rate)
 
-                if plot_id not in r_max.keys():
+            if plot_id not in r_max.keys():
+                r_max[plot_id] = np.max(firing_rate)
+            else:
+                if np.max(firing_rate) > r_max[plot_id]:
                     r_max[plot_id] = np.max(firing_rate)
-                else:
-                    if np.max(firing_rate) > r_max[plot_id]:
-                        r_max[plot_id] = np.max(firing_rate)
 
-                if cfg["clr_field"] == 'laser_burst_duration':
-                    clr = clrs.burst_duration(clr_value)
-                elif cfg["clr_field"] == 'laser_pulse_repetition_rate':
-                    clr = clrs.laser_prr(clr_value)
-                elif cfg["clr_field"] == 'dac_voltage':
-                    clr =clrs.min_max_map(val=clr_value, min_val=2000, max_val=8100)
-                else:
-                    raise ValueError('')
+            if cfg["clr_field"] == 'laser_burst_duration':
+                clr = clrs.burst_duration(clr_value)
+            elif cfg["clr_field"] == 'laser_pulse_repetition_rate':
+                clr = clrs.laser_prr(clr_value)
+            elif cfg["clr_field"] == 'laser_power':
+                clr =clrs.min_max_map(val=clr_value, min_val=2000, max_val=8100)
+            else:
+                raise ValueError('')
 
-                fig.add_scatter(
-                    x=bins,
-                    y=firing_rate,
-                    mode='lines',
-                    name=f'{params_abbreviation[clr_name]}: {clr_value:.0f}',
-                    showlegend=True if col_i == 0 else False,
-                    legendgroup=f'{pos["row"]}',
-                    line=dict(color=clr, width=1.5),
-                    **pos,
-                )
+            fig.add_scatter(
+                x=bins,
+                y=firing_rate,
+                mode='lines',
+                name=f'{params_abbreviation[clr_name]}: {clr_value:.0f}',
+                showlegend=True,
+                legendgroup=f'{pos["row"]}',
+                line=dict(color=clr, width=1.5),
+                **pos,
+            )
 
     # if len(r_min.keys()) == 0:
     #     return None
@@ -991,9 +976,8 @@ def firing_rate_per_param(data_io: DataIO,
     ymin = row_min - 0.1 * dy
     ymax = row_max + 0.1 * dy
 
-    for row in range(1, 4):
-        for col in range(1, 4):
-
+    for row in range(1, 3):
+        for col in range(1, 2):
             fig.add_scatter(
                 x=[0, 0],
                 y=[ymin, ymax],
@@ -1012,7 +996,7 @@ def firing_rate_per_param(data_io: DataIO,
 
             fig.update_xaxes(
                 tickvals=np.arange(-200, 500, 50),
-                range=[-100, 200],
+                range=[-100, 300],
                 row=row, col=col,
                 ticklen=1.5, tickwidth=0.5,
                 ticktext=np.arange(-200, 500, 50),

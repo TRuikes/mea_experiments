@@ -199,7 +199,7 @@ def calculate_response_statistics(
 
     # Setup parameters for inhibition/excitation detection
     t_pre: int = 100        # time in [ms] before stimulation onset to include
-    t_after: int = 200      # time in [ms] after stimulation onset to include
+    t_after: int = 300      # time in [ms] after stimulation onset to include
     stepsize: int = 5       # stepsize in [ms] of sliding window
     binwidth: int = 10      # width of each bin in [ms]
     bin_alignment = 'left'  # alignement of bins to bin centres (left: leftside of bin on centre or center: bin centered)
