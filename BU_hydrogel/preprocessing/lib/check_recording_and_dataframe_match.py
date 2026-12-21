@@ -58,7 +58,7 @@ def check_recording_and_dataframe_match(filepaths, recording_numbers_to_skip):
             pa_n_bursts_train_df = train_df_check.laser_burst_count.sum()
             assert pa_n_bursts_triggers == pa_n_bursts_train_df, f'{filepaths.sid}, {pa_n_bursts_triggers}, {pa_n_train_dataframe}'
 
-        if 'DMD' in rec_id or 'chirp' in rec_id or 'dmd' in rec_id:
+        if 'DMD' in rec_id or 'chirp' in rec_id or 'dmd' in rec_id or 'checkerboard' in rec_id:
             dmd_train_onsets = triggers[rec_id]['dmd']['train_onsets']
             dmd_n_trials_triggers = len(dmd_train_onsets)
 

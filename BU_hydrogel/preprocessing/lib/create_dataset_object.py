@@ -33,7 +33,8 @@ def df_to_hdf5_structured_array(df: pd.DataFrame) -> np.ndarray:
 
     # 2. Identify text and float columns (now including the index column)
     text_cols = [col for col in df_filled.columns if
-                 df_filled[col].dtype == "object" or (len(df_filled) > 0 and isinstance(df_filled[col].iloc[0], str))]
+                 df_filled[col].dtype == "object" or (len(df_filled) > 0 and isinstance(df_filled[col].iloc[0], str)) or
+                 df_filled[col].dtype == 'str']
     float_cols = [col for col in df_filled.columns if col not in text_cols]
 
     # 3. Handle NaNs cleanly without modifying the original DataFrame
@@ -91,9 +92,11 @@ class Dataset:
 
 
 def create_dataset_object(filepaths: FilePaths, include_waveforms=True,
-                          recording_numbers_to_skip=None):
+                          recording_numbers_to_skip=None, align_trials=False):
     print('\nCreating dataset object')
     train_df = pd.read_csv(filepaths.proc_pp_trials, index_col=0, header=0)
+    if align_trials:
+        aligned_trials = pd.read_csv(filepaths.prop_pp_aligned_trials, index_col=0, header=0)
 
     spiketimes = utils.load_nested_dict(filepaths.proc_pp_spiketimes)
 
@@ -145,9 +148,9 @@ def create_dataset_object(filepaths: FilePaths, include_waveforms=True,
 
             print(f"Loading {rec_id}")
             train_rec_df = train_df.loc[train_df['Recording Number'] == rec_nr]
-            if train_rec_df.empty:
-                continue
-
+            # if train_rec_df.empty and 'checkerboard' not in rec_id and 'chirp' not in rec_id:
+            #     continue
+            assert len(train_rec_df) > 0, "No recording numbers found in recording name"
             if rec_id == 'rec_3_B_20260325_dmd_full_field':
                 train_rec_df = train_rec_df.iloc[1:]
 
@@ -193,6 +196,11 @@ def create_dataset_object(filepaths: FilePaths, include_waveforms=True,
             dmd_tick, laser_tick = 0, 0
             dmd_burst_tick, laser_burst_tick = 0, 0
 
+            excluded_train_ids = []
+
+            # Checkerboard and Chirp data do not go through this loop,
+            # their trials are not registered in the 'train_rec_df'
+            # see after this loop
             for train_id, trial_info in train_rec_df.iterrows():
                 laser_burst_count = trial_info['laser_burst_count'] if trial_info['has_laser'] else 0
                 dmd_burst_count = trial_info['dmd_burst_count'] if trial_info['has_dmd'] else 0
@@ -208,28 +216,77 @@ def create_dataset_object(filepaths: FilePaths, include_waveforms=True,
                 else:
                     raise ValueError('i should not have ended up here?')
 
-                for burst_i in range(int(burst_count)):
+                if not align_trials:
 
-                    bursts_list.append([
-                        dmd_train_onsets[dmd_tick] if trial_info['has_dmd'] else -1,
-                        dmd_burst_onsets[dmd_burst_tick] if trial_info['has_dmd'] else -1,
-                        dmd_burst_offsets[dmd_burst_tick] if trial_info['has_dmd'] else -1,
-                        laser_train_onsets[laser_tick] if trial_info['has_laser'] else -1,
-                        laser_burst_onsets[laser_burst_tick] if trial_info['has_laser'] else -1,
-                        laser_burst_offsets[laser_burst_tick] if trial_info['has_laser'] else -1,
-                        str(train_id)
-                    ])
+                    for burst_i in range(int(burst_count)):
+
+                        if rec_id == 'rec_3_C_20260721_pa_dmd_timing_full_field' and laser_burst_tick > len(laser_burst_onsets) -1 :
+                            continue
+
+                        bursts_list.append([
+                            dmd_train_onsets[dmd_tick] if trial_info['has_dmd'] else -1,
+                            dmd_burst_onsets[dmd_burst_tick]  if trial_info['has_dmd'] else -1,
+                            dmd_burst_offsets[dmd_burst_tick] if trial_info['has_dmd'] else -1,
+                            laser_train_onsets[laser_tick] if trial_info['has_laser'] else -1,
+                            laser_burst_onsets[laser_burst_tick] if trial_info['has_laser'] else -1,
+                            laser_burst_offsets[laser_burst_tick] if trial_info['has_laser'] else -1,
+                            str(train_id)
+                        ])
+
+                        if trial_info['has_dmd']:
+                            dmd_burst_tick += 1
+                        if trial_info['has_laser']:
+                            laser_burst_tick += 1
+
+                    burst_offset += burst_count
+                    if trial_info['has_dmd']:
+                        dmd_tick += 1
+                    if trial_info['has_laser']:
+                        laser_tick += 1
+
+                else:
+
+                    if trial_info['has_laser'] and aligned_trials.loc[train_id, 'aligned_laser'] is True:
+                        laser_train_onset = aligned_trials.loc[train_id, 'a_laser_train_onset']
+                        laser_train_offset = laser_train_onset + 31 * 1e3
+                        laser_burst_idx = np.where(
+                            (laser_burst_onsets >= laser_train_onset-1) &
+                            (laser_burst_onsets < laser_train_offset)
+                        )[0]
+                        if len(laser_burst_idx) != 30:
+                            excluded_train_ids.append(train_id)
+                            continue
+                        else:
+                            print('not skipping')
+                        # assert len(laser_burst_idx) == 30
+
+                    elif trial_info['has_laser'] and not aligned_trials.loc[train_id, 'aligned_laser']:
+                        excluded_train_ids.append(train_id)
+                        continue
 
                     if trial_info['has_dmd']:
-                        dmd_burst_tick += 1
-                    if trial_info['has_laser']:
-                        laser_burst_tick += 1
+                        dmd_train_onset = aligned_trials.loc[train_id, 'a_dmd_train_onset']
+                        dmd_train_offset = dmd_train_onset + 32 * 1e3
+                        dmd_bursts_idx = np.where(
+                            (dmd_burst_onsets >= dmd_train_onset - 1) &
+                            (dmd_burst_onsets < dmd_train_offset)
+                        )[0]
+                        if len(dmd_bursts_idx) != 30 and 'checkerboard' not in rec_id and 'chirp' not in rec_id:
+                            excluded_train_ids.append(train_id)
+                            continue
 
-                burst_offset += burst_count
-                if trial_info['has_dmd']:
-                    dmd_tick += 1
-                if trial_info['has_laser']:
-                    laser_tick += 1
+                    for burst_i in range(int(burst_count)):
+
+                        bursts_list.append([
+                            dmd_train_onset if trial_info['has_dmd'] else -1,
+                            dmd_burst_onsets[dmd_bursts_idx[burst_i]]  if trial_info['has_dmd'] else -1,
+                            dmd_burst_offsets[dmd_bursts_idx[burst_i]] if trial_info['has_dmd'] else -1,
+                            laser_train_onset if trial_info['has_laser'] else -1,
+                            laser_burst_onsets[laser_burst_idx[burst_i]] if trial_info['has_laser'] else -1,
+                            laser_burst_offsets[laser_burst_idx[burst_i]] if trial_info['has_laser'] else -1,
+                            str(train_id)
+                        ])
+
 
             # dtype & structured array
             maxlen = max(len(b[6]) for b in bursts_list)
@@ -253,6 +310,9 @@ def create_dataset_object(filepaths: FilePaths, include_waveforms=True,
             # -----------------------------
             # 1b) Trial info
             # -----------------------------
+            if len(excluded_train_ids) > 0:
+                train_rec_df = train_rec_df[~train_rec_df['train_id'].isin(excluded_train_ids)]
+
             table_array = df_to_hdf5_structured_array(train_rec_df)
 
             rec_grp.create_dataset("trial_info", data=table_array,

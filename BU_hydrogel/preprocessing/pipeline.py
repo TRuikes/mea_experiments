@@ -16,19 +16,37 @@ for sid, s_specs in dataset_sessions.items():
     # Load the filepaths for the dataset
     filepaths = FilePaths(sid)
 
-    # # Verify all files are there for this session
-    filepaths.check_data()
+    if not filepaths.raw_dir.exists():
+        print(f'NO RAW DATA FOUND for session {sid}')
+        continue
 
-    # Extract stimulation triggers
-    extract_triggers(filepaths, update=True, visualize_detection=True,
-                     recording_numbers_to_skip=s_specs['skip_triggers'])
+    # # Verify all files are there for this session
+    # filepaths.check_data()
+
+    # # Extract stimulation triggers
+    if 'laser_trigger_channel' in s_specs.keys():
+        laser_trigger_channel = s_specs['laser_trigger_channel']
+    else:
+        laser_trigger_channel = None
+
+    if 'dmd_trigger_channel' in s_specs.keys():
+        dmd_trigger_channel = s_specs['dmd_trigger_channel']
+    else:
+        dmd_trigger_channel = None
+
+    extract_triggers(filepaths, update=False,
+                     visualize_detection=False,
+                     recording_numbers_to_skip=s_specs['skip_triggers'],
+                     laser_trigger_channel=laser_trigger_channel,
+                     dmd_trigger_channel=dmd_trigger_channel)
 
     # Extract trial data
-    extract_trial_data(filepaths)
+    extract_trial_data(filepaths,
+                       power_calibration_file=s_specs['calib_file'])
 
     # Extract manually sorted data
     if filepaths.has_manual_sorted_data:
-        extract_phy_data(filepaths, update=True, waveform_extraction=False)
+        extract_phy_data(filepaths, update=False, waveform_extraction=False)
     else:
         print(f'NO SORTED DATA FOUND')
 

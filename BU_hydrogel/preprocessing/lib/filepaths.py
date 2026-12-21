@@ -92,6 +92,7 @@ class FilePaths:
             raise ValueError(f'Cannot find datasetdir: {dataset_dir}')
         self.dataset_dir = Path(dataset_dir)
         self.dataset_out_dir = self.dataset_dir / 'dataset'
+        self.power_calibration_dir = self.dataset_dir / 'power calibration'
 
         if sid is not None:
             self.date = extract_date(sid)

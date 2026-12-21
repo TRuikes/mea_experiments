@@ -75,7 +75,7 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
             channel_index = np.arange(trigger_channel - 1, data.size, data_nb_channels)
 
             # Load the data into memory in chunks
-            chunksize_s = 5
+            chunksize_s = 10
             chunksize = chunksize_s * data_sample_rate
             n_chunks = int(np.ceil(channel_index.size / chunksize))
 

@@ -21,8 +21,13 @@ dataset_sessions = {
     # '2026-05-12 rat LE 1355 A': dict(skip_triggers=[]),
     # '2026-05-12 rat LE 1355 A kilosort': dict(skip_triggers=[]),
     #'2026-07-16 rat LE 9999 A': dict(skip_triggers=[]),
-    #'2026-12-04 rat LE 0874 NoVirus B': dict(skip_triggers=[5,6]),
-    #'2026-12-04 rat LE 0874 NoVirus C': dict(skip_triggers=[9,10]),
-    '2026-12-04 rat LE 0874 NoVirus A': dict(skip_triggers=[1,2])
+
+    # NOTE: I IMPLEMENTED THE ANALYSIS FOR CHIRP AND CHECKERBOARD, SO YOU DO NOT HAVE
+    # TO SKIP ANY RECORDINGS (UNLESS THERE IS WEIRD DATA IN IT)
+
+    # NOTE: CALIB SHOULD HAVE THE DATE OF THE POWER CALIBRATION FILE YOU WANT TO USE
+    '2026-12-04 rat LE 0874 NoVirus B': dict(skip_triggers=[], calib_file='2026-12-21'),
+    #'2026-12-04 rat LE 0874 NoVirus C': dict(skip_triggers=[]),
+    # '2026-12-04 rat LE 0874 NoVirus A': dict(skip_triggers=[])
 
 }

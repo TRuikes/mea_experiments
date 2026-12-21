@@ -4,11 +4,11 @@ from BU_hydrogel.preprocessing.params import (data_sample_rate, data_type, data_
 from BU_hydrogel.preprocessing.lib.filepaths import FilePaths
 import utils
 from tqdm import tqdm
-import matplotlib.pyplot as plt
 import numpy as np
 
+
 def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=False,
-                     recording_numbers_to_skip=None):
+                     recording_numbers_to_skip=None, laser_trigger_channel=None, dmd_trigger_channel=None):
     print('\nProcessing trigger data')
 
     if filepaths.proc_pp_triggers.exists() and not update:
@@ -40,9 +40,9 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
         n_samples = int(data.size / data_nb_channels)
         rec_duration = (n_samples / data_sample_rate) / 60  # [min]
 
-        print(f'\treading data ({rec_duration:.0f} min)')
+        print(f'\t\treading data ({rec_duration:.0f} min)')
 
-        trigger_types = ['laser', 'dmd']
+        trigger_types = ['dmd', 'laser']
         # if 'PA' in rec or 'pa' in rec:
         #     trigger_types.append('laser')
         #
@@ -53,9 +53,21 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
 
         for trigger_type in trigger_types:
 
-            trigger_channel = data_trigger_channels[trigger_type]
+            if trigger_type == 'laser':
+                if laser_trigger_channel is not None:
+                    trigger_channel = laser_trigger_channel
+                else:
+                    trigger_channel = data_trigger_channels[trigger_type]
 
-            print(f'\t\treading {trigger_type}')
+            elif trigger_type == 'dmd':
+                if dmd_trigger_channel is not None:
+                    trigger_channel = dmd_trigger_channel
+                else:
+                    trigger_channel = data_trigger_channels[trigger_type]
+            else:
+                raise ValueError('error!')
+
+            print(f'\t\t\treading {trigger_type}')
 
             trigger_high = np.array([])
 
@@ -72,7 +84,7 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
             if visualize_detection:
                 print(f'\t\tsaving figures in {filepaths.proc_pp_figure_output}')
 
-            for i in tqdm(range(n_chunks), desc=f'reading chunks'):
+            for i in tqdm(range(n_chunks), desc=f'\t\t\treading chunks'):
                 i0 = int(i * chunksize)
                 i1 = int(i0 + chunksize)
                 if i1 > channel_index.size - 1:
@@ -88,75 +100,65 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
 
                 # Detect trigger onsets
                 if trigger_type == 'laser':
-                    idx = np.where(chdata > data_trigger_thresholds['laser'])[0]
-                    t = ((idx+i0) / data_sample_rate) * 1e3  # [ms]
-
-                    if idx.size > 0:
-                        trigger_high = np.concat([trigger_high, t])
-
+                    threshold = data_trigger_thresholds['laser']
                 elif trigger_type == 'dmd':
-                    idx = np.where(chdata > data_trigger_thresholds['dmd'])[0]
-                    t = ((idx+i0) / data_sample_rate) * 1e3  # [ms]
-
-                    if idx.size > 0:
-                        trigger_high = np.concat([trigger_high, t])
-
+                    threshold = data_trigger_thresholds['dmd']
                 else:
                     raise ValueError('error!')
 
-                if visualize_detection:
 
+                idx = np.where(chdata > threshold)[0]
+                t = ((idx + i0) / data_sample_rate) * 1e3  # [ms]
+
+                if idx.size > 0:
+                    trigger_high = np.concat([trigger_high, t])
+
+                if visualize_detection and trigger_type != 'laser':
                     # Plot trigger onsets
-                    x = np.arange(i0, i1, 1) / data_sample_rate
-                    subsample_idx = np.arange(0, x.size, 5).astype(int)
+                    x = (np.arange(i0, i1, 1) / data_sample_rate)
+                    subsample_idx = np.arange(0, x.size, 1).astype(int)
 
-                    # Create figure and axis
-                    fig, ax = plt.subplots(figsize=(6, 4))  # Adjust figsize as needed
+                    fig = utils.simple_fig(width=1, height=1, n_rows=1, n_cols=1)
 
-                    # Main channel data line
-                    ax.plot(x[subsample_idx], chdata[subsample_idx], color='black', linewidth=1)
+                    fig.add_scatter(x=x[subsample_idx], y=chdata[subsample_idx], mode='lines', line=dict(color='black', width=1),
+                                    showlegend=False, row=1, col=1)
 
-                    # Threshold line (spans full x-range)
-                    ax.axhline(y=data_trigger_thresholds['laser'], color='red', linewidth=1)
+                    fig.add_scatter(x=[x[0], x[-1]], y=np.ones(2) * threshold, mode='lines',
+                                    line=dict(color='red', width=1),
+                                    showlegend=False, row=1, col=1)
 
-                    # Trigger markers (if present)
                     if idx.size > 0:
-                        ax.scatter(x[idx], chdata[idx], color='green', s=1)
+                        fig.add_scatter(
+                            x=x[idx], y=chdata[idx], mode='markers', marker=dict(color='green', size=1),
+                            showlegend=False, row=1, col=1,
+                        )
 
-                    # Labels and Ticks
-                    ax.set_xlabel('time [s]')
-                    ax.set_ylabel('voltage [mV]')
-
-                    # X-ticks every 2 seconds
-                    xticks = np.arange(i0 / data_sample_rate, i1 / data_sample_rate, 2)
-                    ax.set_xticks(xticks)
-
-                    # Y-ticks
-                    ax.set_yticks(np.arange(0, 500, 4500))
-
-                    # Ensure output directories exist and save figure
-                    savename = filepaths.proc_pp_figure_output / 'triggers' / rec / trigger_type / f'{i}.png'
-                    savename.parent.mkdir(parents=True, exist_ok=True)
-
-                    plt.tight_layout()
-                    plt.savefig(savename, dpi=300)
-                    plt.close(fig)  # Close the figure to free up memory (equivalent to display=False)
+                    xticks = np.arange(i0/data_sample_rate, i1/data_sample_rate, 2)
+                    xticks = [f'{xx:.0f}' for xx in xticks]
+                    fig.update_xaxes(tickvals=xticks, title_text=f'time [s]')
+                    fig.update_yaxes(tickvals=np.arange(0, 500, 4500), title_text='voltage [mV]')
+                    savename = filepaths.proc_pp_figure_output / 'triggers' / rec / trigger_type / f'{i}'
+                    utils.save_fig(fig, savename, display=False, verbose=False, backend='image')
 
             if trigger_high.size == 0:
-                print(F'{rec} does not have {trigger_type}')
+                print(f'\t\t\t{rec} does not have {trigger_type}')
                 continue
 
             # Process laser trigger times
             dt = np.diff(trigger_high)  # time difference between triggers, in ms
+            idx = np.where(np.diff(trigger_high) > 0.08)
+            np.diff(trigger_high[idx[:4]])
 
-            trial_onsets_idx = np.concatenate([np.array([0]), np.where(dt > 1500)[0] + 1])
-            burst_onsets_idx = np.concatenate([np.array([0]), np.where(dt > 5)[0] + 1])
-            burst_offsets_idx = np.concatenate([np.where(dt > 5)[0], np.array([-1])])
-            train_onsets = trigger_high[trial_onsets_idx]
+            max_noise_dropout = 15
+
+            burst_onsets_idx = np.concatenate([np.array([0]), np.where(dt > max_noise_dropout)[0] + 1])
+            burst_offsets_idx = np.concatenate([np.where(dt > max_noise_dropout)[0], np.array([-1])])
             burst_onsets = trigger_high[burst_onsets_idx]
             burst_offsets = trigger_high[burst_offsets_idx]
 
             burst_durations = burst_offsets - burst_onsets
+
+            bd = np.round(burst_durations, 0)
 
             if trigger_type == 'laser':
                 # The new laser has a pulse high when connected to PC,
@@ -165,9 +167,22 @@ def extract_triggers(filepaths: FilePaths, update=False, visualize_detection=Fal
                 idx = burst_durations < 200
                 burst_onsets = burst_onsets[idx]
                 burst_offsets = burst_offsets[idx]
-                dt = np.diff(burst_onsets)
-                train_onsets_idx = np.concatenate([np.array([0]), np.where(dt > 2000)[0] + 1])
+                dt_bo = np.diff(burst_onsets)
+                train_onsets_idx = np.concatenate([np.array([0]), np.where(dt_bo > 2000)[0] + 1])
                 train_onsets = burst_onsets[train_onsets_idx]
+
+            else:
+                trial_onsets_idx = np.concatenate([np.array([0]), np.where(dt > 1500)[0] + 1])
+                train_onsets = trigger_high[trial_onsets_idx]
+
+                if 'checkerboard' in rec or 'chirp' in rec:
+                    # if rec == 'rec_2_B_20260915_dmd_chirp':
+                    #     assert len(train_onsets) == 2
+                    # else:
+                    assert len(train_onsets) == 1
+                    train_offsets = np.array([trigger_high[-1]])
+                else:
+                    train_offsets = np.array([-99])
 
 
             print(f'RESULTS EXTRACT TRIGGER')
