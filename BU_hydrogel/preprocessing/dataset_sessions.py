@@ -27,7 +27,7 @@ dataset_sessions = {
 
     # NOTE: CALIB SHOULD HAVE THE DATE OF THE POWER CALIBRATION FILE YOU WANT TO USE
     '2026-12-04 rat LE 0874 NoVirus B': dict(skip_triggers=[], calib_file='2026-12-21'),
-    #'2026-12-04 rat LE 0874 NoVirus C': dict(skip_triggers=[]),
-    # '2026-12-04 rat LE 0874 NoVirus A': dict(skip_triggers=[])
+    '2026-12-04 rat LE 0874 NoVirus C': dict(skip_triggers=[], calib_file='2026-12-21'),
+    '2026-12-04 rat LE 0874 NoVirus A': dict(skip_triggers=[], calib_file='2026-12-21'),
 
 }

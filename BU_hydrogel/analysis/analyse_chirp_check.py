@@ -1,3 +1,6 @@
+import sys
+sys.path.append(r'C:\Users\team.s9\PycharmProjects\mea_experiments')
+
 from tqdm import tqdm
 import numpy as np
 from BU_hydrogel.analysis.lib.analysis_params import dataset_dir
@@ -11,6 +14,8 @@ from BU_hydrogel.analysis.lib.sta_analysis import get_checkerboard_sta, plot_ful
 import utils
 from BU_hydrogel.analysis.lib.chirp_analysis import get_chirp_responses, plot_chirp_responses
 
+import os
+os.environ["BROWSER_PATH"] = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 # dmd_stimfile_dir = Path(r'E:\sono\dmd_stimfiles')
 dmd_stimfile_dir = Path(r'C:\thijs\sono_data\dmd_stimfiles')
@@ -56,11 +61,6 @@ def main():
         for rec in checkerboard_recordings:
             anlayse_checkerboard_responses(data_io, rec)
 
-            checkerboard = checkerboard_from_binary(
-                data_io=data_io,
-                rec_id=rec,
-                binary_source_path=BINSOURCE_FILE
-            )
 
             sta_savename = dataset_dir / 'sta' / f'{data_io.session_id}-{rec}.pkl'
             if not sta_savename.parent.exists():
@@ -70,6 +70,13 @@ def main():
                 res = utils.load_obj(sta_savename)['res']
 
             else:
+                checkerboard = checkerboard_from_binary(
+                    data_io=data_io,
+                    rec_id=rec,
+                    binary_source_path=BINSOURCE_FILE
+                )
+
+
                 res = get_checkerboard_sta(
                     data_io=data_io,
                     rec_id=rec,

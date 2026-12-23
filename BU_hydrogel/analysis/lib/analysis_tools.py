@@ -59,6 +59,7 @@ params_abbreviation = {
     'laser_power': 'l-pwr',
     'dmd_onset_delay': 'd-del',
     'dmd_intensity': 'd-int',
+    'laser_e_pulse': 'e-pls'
 }
 
 

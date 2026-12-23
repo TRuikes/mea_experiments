@@ -500,8 +500,8 @@ def save_fig(fig: go.Figure, savename: Path, formats=None, scale=None, verbose=T
         if f == 'html':
             fig.write_html(file)
         else:
-            write_image(
-                fig=fig,
+            fig.write_image(
+                # fig=fig,
                 file=file,
                 format=f,
                 scale=scale if f == 'png' else 1,  # not used when exporting to svg

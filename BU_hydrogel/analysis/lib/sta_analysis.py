@@ -3,15 +3,32 @@ import numpy as np
 from sonogenetics.analysis.lib.data_io import DataIO
 import matplotlib
 matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 from BU_hydrogel.analysis.lib.analysis_params import figure_dir_analysis
 from BU_hydrogel.analysis.lib.sta_fitting import double_gaussian_fit
-from matplotlib.gridspec import GridSpec
 from scipy.ndimage import convolve
 from scipy.signal import convolve as convolve_sig
 import utils
 import plotly.graph_objects as go
 from BU_hydrogel.analysis.lib.sta_fitting import gaussian2D
+
+import plotly.io as pio
+from pathlib import Path
+
+def write_figure(json_file_path):
+    if json_file_path is None:
+        return None
+    fig = pio.from_json(Path(json_file_path).read_text())
+    png_file = Path(json_file_path).with_suffix(".png")
+    fig.write_image(
+        png_file,
+        # engine='kaleido',
+        scale=4,
+        format='png',
+    )
+    Path(json_file_path).unlink()  # clean up
+    return str(png_file)
+
+
 
 def get_checkerboard_sta(data_io: DataIO, rec_id: str, checkerboard: np.ndarray, checkerboard_params: dict,
            non_repeated_sequence_portion: tuple, chirp_temporal_dim: int):
@@ -309,145 +326,142 @@ def plot_sta_all_cells_with_rf(sta_outputs, n_sigma=2):
             x_domains[i + 1].append([x0, x1])
             subplot_titles[i + 1].append(f't: {i * ncols + j}')
 
-    try:
-        fig = utils.make_figure(
-            width=1, height=1,
-            x_domains=x_domains, y_domains=y_domains,
-            equal_width_height='x',
-            subplot_title_fontsize=2,
-        )
-    except:
-        fig = utils.make_figure(
-            width=1, height=1,
-            x_domains=x_domains, y_domains=y_domains,
-            equal_width_height='y',
-            subplot_title_fontsize=2,
-        )
+    fig = go.Figure()
+    # try:
+    #     fig = utils.make_figure(
+    #         width=1, height=1,
+    #         x_domains=x_domains, y_domains=y_domains,
+    #         equal_width_height='x',
+    #         subplot_title_fontsize=2,
+    #     )
+    # except:
+    #     fig = utils.make_figure(
+    #         width=1, height=1,
+    #         x_domains=x_domains, y_domains=y_domains,
+    #         equal_width_height='y',
+    #         subplot_title_fontsize=2,
+    #     )
 
     col = 0
-    row = 0
+    # row = 0
     page_i = 0
     subplot_titles = {}
     for so in sta_outputs:
         sid = so['session_id']
         cid = so['cluster_id']
         rid = so['recording_id']
-
-        if so['sta'] is None:
-            col += 1
-            if col == ncols:
-                col = 0
-                row += 1
-            continue
-
-        if row >= nrows_max:
-
-            utils.update_subplot_titles(fig, x_domains, y_domains, subplot_titles, fontsize=4, y_shift=0.001)
-            savename = figure_dir_analysis / f'{sid}' / f'{rid}' / f'receptive_fields-{page_i}.png'
-            utils.save_fig(fig, savename, display=False)
-
-
-            try:
-                fig = utils.make_figure(
-                    width=1, height=1,
-                    x_domains=x_domains, y_domains=y_domains,
-                    equal_width_height='x',
-                    subplot_title_fontsize=2,
-                )
-            except:
-                fig = utils.make_figure(
-                    width=1, height=1,
-                    x_domains=x_domains, y_domains=y_domains,
-                    equal_width_height='y',
-                    subplot_title_fontsize=2,
-                )
-
-            subplot_titles = {}
-            row = 0
-            col = 0
-            page_i += 1
-
-        # Set position in figure
-        pos = dict(row=row + 1, col=col + 1)
-
-
-        # Extract cell parameters
-
-        spatial_sta = so['spatial_sta']
-        temporal_sta_coords = so['temporal_sta_coords']
-        ellipse_coordinates = so['ellipse_coordinates']
-
-        if ellipse_coordinates is None:
-            col += 1
-            if col == ncols:
-                col = 0
-                row += 1
-            continue
-
-        gaussian = gaussian2D(spatial_sta.shape, *ellipse_coordinates)
-        amp, x0, y0, sigma_x, sigma_y, rot_angle = ellipse_coordinates
-        vrange = np.max(np.abs(spatial_sta))
-
-
-        gaussian_norm = gaussian / gaussian.sum()  # normalize gaussian weights
-
-
-        signal = np.abs(np.sum(spatial_sta * gaussian_norm))
-        residual = spatial_sta - (signal * gaussian_norm)
-        noise = np.sqrt(np.mean(residual**2))  # RMS of residual
-
-        SNR = signal / noise if noise != 0 else np.inf
-
-        subplot_titles[(row+1, col+1)] = f'SNR: {SNR:.2f}'
-
-        # Plot spatial sta
-        print(pos)
-        fig.add_trace(go.Heatmap(z=spatial_sta, showlegend=False, colorscale='RdBu_r',
-                                 showscale=False, zmin=-vrange, zmax=vrange), **pos)
-
-        # Plot RF contour
-        if amp != 0:
-            z = np.abs(gaussian)
-            level = level_factor * np.max(z)
-
-            fig.add_trace(go.Contour(
-                z=z,
-                contours=dict(
-                    start=level,
-                    end=level,
-                    size=1,
-                    coloring='lines',
-                ),
-                line=dict(
-                    width=1,
-                    dash='solid',
-                ),
-                colorscale=[[0, 'purple'], [1, 'purple']],            # opacity=alpha,
-                showscale=False,
-                showlegend=False,
-            ), **pos)
-
-            fig.add_scatter(
-                x=[x0], y=[y0],
-                mode='markers',
-                marker=dict(color='purple', size=1, symbol='x'),
-                showlegend=False,
-                **pos,
-            )
-
-        col += 1
-        if col == ncols:
-            col = 0
-            row += 1
-
-
+    #
+    #     if so['sta'] is None:
+    #         col += 1
+    #         if col == ncols:
+    #             col = 0
+    #             row += 1
+    #         continue
+    #
+    #     if row >= nrows_max:
+    #
+    #         utils.update_subplot_titles(fig, x_domains, y_domains, subplot_titles, fontsize=4, y_shift=0.001)
+    #         savename = figure_dir_analysis / f'{sid}' / f'{rid}' / f'receptive_fields-{page_i}.png'
+    #         utils.save_fig(fig, savename, display=False)
+    #
+    #
+    #         try:
+    #             fig = utils.make_figure(
+    #                 width=1, height=1,
+    #                 x_domains=x_domains, y_domains=y_domains,
+    #                 equal_width_height='x',
+    #                 subplot_title_fontsize=2,
+    #             )
+    #         except:
+    #             fig = utils.make_figure(
+    #                 width=1, height=1,
+    #                 x_domains=x_domains, y_domains=y_domains,
+    #                 equal_width_height='y',
+    #                 subplot_title_fontsize=2,
+    #             )
+    #
+    #         subplot_titles = {}
+    #         row = 0
+    #         col = 0
+    #         page_i += 1
+    #
+    #     # Set position in figure
+    #     pos = dict(row=row + 1, col=col + 1)
+    #
+    #
+    #     # Extract cell parameters
+    #
+    #     spatial_sta = so['spatial_sta']
+    #     temporal_sta_coords = so['temporal_sta_coords']
+    #     ellipse_coordinates = so['ellipse_coordinates']
+    #
+    #     if ellipse_coordinates is None:
+    #         col += 1
+    #         if col == ncols:
+    #             col = 0
+    #             row += 1
+    #         continue
+    #
+    #     gaussian = gaussian2D(spatial_sta.shape, *ellipse_coordinates)
+    #     amp, x0, y0, sigma_x, sigma_y, rot_angle = ellipse_coordinates
+    #     vrange = np.max(np.abs(spatial_sta))
+    #
+    #
+    #     gaussian_norm = gaussian / gaussian.sum()  # normalize gaussian weights
+    #
+    #
+    #     signal = np.abs(np.sum(spatial_sta * gaussian_norm))
+    #     residual = spatial_sta - (signal * gaussian_norm)
+    #     noise = np.sqrt(np.mean(residual**2))  # RMS of residual
+    #
+    #     SNR = signal / noise if noise != 0 else np.inf
+    #
+    #     subplot_titles[(row+1, col+1)] = f'SNR: {SNR:.2f}'
+    #
+    #     # Plot spatial sta
+    #     fig.add_trace(go.Heatmap(z=spatial_sta, showlegend=False, colorscale='RdBu_r',
+    #                              showscale=False, zmin=-vrange, zmax=vrange), **pos)
+    #
+    #     # Plot RF contour
+    #     if amp != 0:
+    #         z = np.abs(gaussian)
+    #         level = level_factor * np.max(z)
+    #
+    #         fig.add_trace(go.Contour(
+    #             z=z,
+    #             contours=dict(
+    #                 start=level,
+    #                 end=level,
+    #                 size=1,
+    #                 coloring='lines',
+    #             ),
+    #             line=dict(
+    #                 width=1,
+    #                 dash='solid',
+    #             ),
+    #             colorscale=[[0, 'purple'], [1, 'purple']],            # opacity=alpha,
+    #             showscale=False,
+    #             showlegend=False,
+    #         ), **pos)
+    #
+    #         fig.add_scatter(
+    #             x=[x0], y=[y0],
+    #             mode='markers',
+    #             marker=dict(color='purple', size=1, symbol='x'),
+    #             showlegend=False,
+    #             **pos,
+    #         )
+    #
+    #     col += 1
+    #     if col == ncols:
+    #         col = 0
+    #         row += 1
+    #
 
 
-    utils.update_subplot_titles(fig, x_domains, y_domains, subplot_titles, fontsize=4, y_shift=0.001)
+
+    # utils.update_subplot_titles(fig, x_domains, y_domains, subplot_titles, fontsize=4, y_shift=0.001)
     savename = figure_dir_analysis / f'{sid}' / f'{rid}' / f'receptive_fields-{page_i}.png'
     utils.save_fig(fig, savename, display=False)
-
-
-
-
-
+    #
+    # save_fig(fig=fig, savename=savename, display=False)

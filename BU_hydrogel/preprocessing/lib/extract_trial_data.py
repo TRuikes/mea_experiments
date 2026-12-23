@@ -17,7 +17,18 @@ def extract_trial_data(filepaths: FilePaths, power_calibration_file: str):
     # Load power calibration data
     with open(power_calib_f, "r", encoding="utf-8") as file:
         power_calib_data = json.load(file)
+    new_data = {k: {} for k in power_calib_data.keys()}
 
+    # convert keys to integers
+    for k, v in power_calib_data.items():
+
+        for k2, v2 in v.items():
+            if k2 == 'metadata':
+                continue
+            new_data[k][int(k2)] = {}
+            for k3, v3 in v2.items():
+                new_data[k][int(k2)][int(k3)] = v3
+    power_calib_data = new_data
 
     if len(filepaths.raw_trials) == 1:
         df = pd.read_csv(filepaths.raw_trials[0], index_col=0, header=0)
@@ -84,63 +95,41 @@ def extract_trial_data(filepaths: FilePaths, power_calibration_file: str):
         df.at[i, 'laser_x'] = p.x
         df.at[i, 'laser_y'] = p.y
 
-    # try:
-    try:
-        laser_specs = pd.read_csv(filepaths.laser_calib_file, index_col=0, header=0)
-        laser_found = True
-    except:
-        laser_found = False
-        laser_specs = None
-
     for i, r in df.iterrows():
-        if 'protocol_name' in r.keys():
-            sequence_name = r.protocol_name
-        elif 'sequence_name' in r.keys():
-            sequence_name = r.sequence_name
+
+        cb = r['Connected Fibers']
+        att = r['Attenuators']
+        dac_voltage = r.laser_power  # voltage send to the controller, use calibration file to find power
+        laser_prr = r.laser_pulse_repetition_rate  # Hz
+
+        if cb == 'C2':
+            fiber_diameter = 200 / 1e3 # um , diameter of laser fiber guide
+            spot_diameter = 300 / 1e3  # mm, diameter of laser beam on implant
+
+            calib_key = f'{cb}-{att}'  # key composed of fiber ID + attenuator to index into calibration data
         else:
-            sequence_name = 'unkown'
+            raise ValueError(f'add this fiber to if statement: {cb}')
 
-        if sequence_name in [
-            'pa_prr_series', 'pa_light_prr_series', 'pilot_stimparams', 'pa_dose_sequence_1',
-        ]:
+        assert laser_prr in power_calib_data[calib_key].keys(), f'prr: {laser_prr} Hz not in calibration data'
+        assert dac_voltage in power_calib_data[calib_key][laser_prr].keys(), (f'V: {dac_voltage:.0f} dBm not in calibration data'
+                                                                                       f'')
+        laser_power = power_calib_data[calib_key][laser_prr][dac_voltage]  # mW
 
-            cb = r['Connected Fibers']
+        df.at[i, 'dac_voltage'] = dac_voltage
+        df.at[i, 'laser_pulse_repetition_rate'] = laser_prr
 
-            att = r['Attenuators']
+        spot_area = np.pi * (spot_diameter / 2) ** 2
+        irradiance = laser_power / spot_area  # mW/mm2
+        laser_e_pulse = laser_power / (laser_prr/1e3)   # uJ
 
-            if att == 5.8 or att == '5.8':
-                fiber_connection = f'oem_58_{cb}'
-            else:
-                raise ValueError('implement this')
+        df.at[i, 'laser_dac_voltage'] = dac_voltage
+        df.at[i, 'laser_power'] = laser_power
+        df.at[i, 'fiber_diameter'] = fiber_diameter
+        df.at[i, 'laser_irradiance'] = irradiance
+        df.at[i, 'laser_e_pulse'] = laser_e_pulse
+        df.at[i, 'laser_spot_diameter'] = spot_diameter
+        df.at[i, 'laser_spot_area'] = spot_area
 
-            if 'laser_power' in r.keys():
-                dac_voltage = r.laser_power
-            else:
-                dac_voltage = r.dac_voltage
-
-            df.at[i, 'dac_voltage'] = dac_voltage
-            df.at[i, 'pulse_repetition_rate'] = r.laser_pulse_repetition_rate
-
-            if '_C6' in fiber_connection or '_C7' in fiber_connection:
-                diameter = 50 / 1e3  # mm
-                large_diameter = 100 / 1e3  # mm
-            elif '_C2' in fiber_connection:
-                diameter = 200 / 1e3  # mm
-                large_diameter = 300 / 1e3  # mm
-            elif '_C8' in fiber_connection:
-                diameter = 25  / 1e3  # mm
-                large_diameter = 50 / 1e3  # mm
-            else:
-                raise ValueError(f'implement this: {fiber_connection}')
-
-
-            area = np.pi * (diameter / 2) ** 2
-            large_area = np.pi * (large_diameter / 2) ** 2
-
-            df.at[i, 'fiber_diameter'] = diameter
-            # df.at[i, 'irradiance'] = irradiance
-            # df.at[i, 'irradiance_exact_fiber_diameter'] = irradiance  # irradiane at exact fiber diameter
-            # df.at[i, 'irradiance_large_fiber_diameter'] = power / large_area  # W / mm2
 
     for i, r in df.iterrows():
         if 'dmd_burst_duration' in r.keys() and pd.notna(r.dmd_burst_duration) and r.dmd_burst_duration > 0:
